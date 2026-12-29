@@ -23,9 +23,12 @@
     #size-cells = <2>;
     interrupt-parent = <&gic>;
 
+    // TB520FU 12 GiB: one contiguous high bank 0x8C0000000..0xAFFFFEFFF in the
+    // live /proc/iomem. Firmware reservations begin at 0xAEFA60000, so the ADT
+    // window is capped at 0x22FA60000 (8.745 GiB) and never covers them.
     memory@8c0000000 {
         device_type = "memory";
-        reg = <0x8 0xc0000000 0x1 0x40000000>;
+        reg = <0x8 0xc0000000 0x2 0x2fa60000>;
     };
 
     cpus {

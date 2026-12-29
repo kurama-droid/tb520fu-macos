@@ -2,7 +2,7 @@ schema_version = 2
 
 [board]
 name = "tb710fu"
-soc = "SM8650Q-AB"
+soc = "SM8650"
 soc_source = "sm8650"
 os_profile = "macos-27.3-26C5035r"
 kit = "tb710fu"
@@ -235,7 +235,12 @@ chip_id = "0x6050"
 # hardware-proven sidecar booted 4/4 with this window). scripts/check-tb710fu-memory-map.py requires
 # the window to equal that run and dts/tb710fu.dts dram-size to cover it; 6 GiB only fits the 12 GiB
 # SKU (docs/MEMORY_MAP_12GB.md: "RAM_High is only 5 GiB" on 8 GiB).
-owned_memory_size = "0x140000000"
+# 12 GiB SKU (TB520FU): the live /proc/iomem shows one contiguous high bank
+# 0x8C0000000..0xAFFFFEFFF, with firmware reservations starting at 0xAEFA60000.
+# An 8 GiB window (0x8C0000000 + 0x200000000) ends at 0xAC0000000 and therefore
+# never touches those reservations, so no excluded range is needed for it.
+# The former 5 GiB value was inherited from the 8 GiB TB710FU SKU.
+owned_memory_size = "0x200000000"
 # scratch-data.img is a DBRDISK1 packed Data seed (82 GiB logical). With plain RAMDisk DarwinBoot
 # expands it into the window and returns Out of Resources (device, 2026-12-24); PackedRAMDisk keeps
 # it packed for the native sparse block driver.
