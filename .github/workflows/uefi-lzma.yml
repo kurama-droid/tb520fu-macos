@@ -1,0 +1,108 @@
+name: TB710FU LZMA-kernel and log viewer
+
+# Builds a firmware whose DarwinBoot can expand an LZMA-compressed 137 MiB
+# kernel from a 23 MiB payload in vendor_boot. This is the capacity fix that
+# keeps the kernel in the GKI payload path and needs no partition changes.
+#
+# It applies firmware/patches/0002-darwinboot-lzma-kernel.patch to the
+# UniXNU drivers/DarwinBoot gitlink after defconfig/fetch has populated it.
+# The decoder is the pinned tree's MdeModulePkg LzmaCustomDecompressLib.
+#
+# The LZMA path reached XNU on hardware; the new read-only log viewer is unverified.
+on:
+  workflow_dispatch:
+    inputs:
+      bands:
+        description: Diagnostic - paint the DarwinEnter stage bands (green, orange, yellow, cyan, white)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: tb710fu-uefi-lzma-cloud-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+defaults:
+  run:
+    shell: bash
+jobs:
+  firmware:
+    # Both runner kinds: the arm64 pool is often not assigned; CLANGPDB cross-builds the AArch64 FD on either.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26-intel, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UniXNU/UniXNU
+          ref: 0c1bac3d51a3009dca1708b15a5198f4b43d057a
+          path: .work/UniXNU
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UniXNU/uefi-sheng
+          ref: 66421cb7bb5694843aec8de1ca3d1de4c20cca38
+          path: .work/uefi-sheng
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: Check firmware patches against pinned sources
+        run: python3 tools/ci_firmware.py check-patches --lzma ${{ inputs.bands && '--bands' || '' }}
+      - name: Install official CLANGPDB host tools
+        run: |
+          set -euo pipefail
+          if [ "$(uname -m)" = x86_64 ]; then
+            # Homebrew has no osx-64 Tahoe bottle for llvm and builds it from source (hours);
+            # take the same LLVM release from conda-forge, as macos-kernel.yml does.
+            MM="$RUNNER_TEMP/micromamba"
+            curl -fsSL https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-osx-64 -o "$MM"
+            chmod +x "$MM"
+            TC="$RUNNER_TEMP/llvm-osx64"
+            "$MM" create -y -q -r "$RUNNER_TEMP/mamba" -p "$TC" -c conda-forge --override-channels \
+              clang=23.1.7 lld=23.1.7 llvm-tools=23.1.7 dtc
+            OPT="$(brew --prefix)/opt"
+            mkdir -p "$OPT"
+            ln -sfn "$TC" "$OPT/llvm"
+            ln -sfn "$TC" "$OPT/lld"
+            printf '#!/bin/sh\nexec "%s/bin/dtc" "$@"\n' "$TC" > "$(brew --prefix)/bin/dtc"
+            chmod +x "$(brew --prefix)/bin/dtc"
+            test "$(brew --prefix llvm)" = "$OPT/llvm"
+            "$TC/bin/clang" --version
+            echo 'int f(void){return 0;}' | "$TC/bin/clang" --target=aarch64-unknown-windows -c -x c - -o /dev/null
+            "$TC/bin/ld.lld" --version
+            brew install mtools nasm acpica
+            # Host tools (BaseTools) must stay on Xcode's cc: conda's clang 23 cc adds
+            # -Wunused-but-set-global, which -Werror turns into a GenFw build failure.
+            for x in cc c++ gcc g++ cpp; do
+              if [ -e "$TC/bin/$x" ]; then mv "$TC/bin/$x" "$TC/bin/$x.conda"; fi
+            done
+          else
+            brew install llvm lld mtools dtc nasm acpica
+          fi
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+          PATH="$(brew --prefix llvm)/bin:$PATH" sh -c 'command -v cc; cc --version | head -1'
+      - name: Build LZMA-capable firmware and verify nested modules
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/ci_firmware.py build --lzma ${{ inputs.bands && '--bands' || '' }}
+      - name: Collect firmware evidence
+        if: always()
+        run: python3 tools/ci_firmware.py collect
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tb710fu-uefi-lzma${{ inputs.bands && '-bands' || '' }}-${{ matrix.runner }}-${{ github.run_id }}
+          path: .work/firmware-artifacts/
+          if-no-files-found: error
+          retention-days: 3
