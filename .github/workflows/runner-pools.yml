@@ -1,0 +1,56 @@
+name: Runner pool probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos15_intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 6
+    steps:
+      - name: Identity
+        run: |
+          sw_vers
+          uname -a
+          uname -m
+      - name: Toolchain
+        run: |
+          xcodebuild -version || true
+          xcrun --show-sdk-version || true
+          python3 --version
+          df -h /
+
+  macos15_arm:
+    runs-on: macos-15
+    timeout-minutes: 6
+    steps:
+      - name: Identity
+        run: |
+          sw_vers
+          uname -a
+          uname -m
+      - name: Toolchain
+        run: |
+          xcodebuild -version || true
+          xcrun --show-sdk-version || true
+          python3 --version
+          df -h /
+
+  macos26_arm:
+    runs-on: macos-26
+    timeout-minutes: 6
+    steps:
+      - name: Identity
+        run: |
+          sw_vers
+          uname -a
+          uname -m
+      - name: Toolchain
+        run: |
+          xcodebuild -version || true
+          xcrun --show-sdk-version || true
+          python3 --version
+          df -h /
