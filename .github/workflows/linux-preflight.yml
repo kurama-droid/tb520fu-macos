@@ -1,0 +1,23 @@
+name: Linux toolchain preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Runner identity
+        run: |
+          uname -a
+          echo "IMAGE=${ImageOS:-unknown}"
+      - name: Tool versions
+        run: |
+          python3 --version
+          (clang --version | head -2) || true
+          (gcc --version | head -1) || true
+          df -h /
