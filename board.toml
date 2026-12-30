@@ -88,11 +88,15 @@ MEMORY_PROTECTION = "TRUE"
 SHIP_MODE = "FALSE"
 BUILDID_STRING = "tb710fu-clean-development"
 
-# [userdata] GPT geometry measured on the device in TWRP (sgdisk --print on
-# /dev/block/sda, 4096-byte logical sectors). userdata is partition 14, the
-# last one; the table has no free sectors. These numbers are the CAPACITY
-# ceiling userdata.build checks, not the size of the produced image.
-#   start 5105064, end 61390842 -> 56285779 sectors * 4096 = 214.71 GiB
+# [userdata] GPT geometry measured on the TB520FU in the fastboot backup
+# (sda_gpt_head.bin, LBA 2 entry array, 4096-byte logical sectors). userdata is
+# entry 16 and the last one; the table has no free sectors (last usable LBA
+# 60884986 equals userdata's last LBA), so no unixnu partition can be created
+# without shrinking userdata. These numbers are the CAPACITY ceiling
+# userdata.build checks, not the size of the produced image.
+#   start 5972392, end 60884986 -> 54912595 sectors * 4096 = 209.50 GiB
+# (The TB710FU geometry this file was copied from was 5105064-61390842, 14
+# entries, 214.71 GiB; it is replaced by the device's own numbers above.)
 [userdata]
 first_lba = 5972392
 last_lba = 60884986
@@ -140,7 +144,7 @@ kernel_args = [
   "native-ufs-root=1",
   "tb710fu-cdc=1",
   "kc-segment-release=0",
-  "tb710fu-root-partition=unixnu",
+  "tb710fu-root-partition=userdata",
   "smp=1",
   "armcpu-edge=1",
   "armcpu-spi-ipi=1",
